@@ -1,5 +1,7 @@
 # What 582,622 Flights Reveal About Flying Smarter
 
+**[View the live dashboard](https://fenydai.github.io/flight-analytics/)**
+
 A one-page interactive dashboard over the complete US domestic flight record,
 September 2024: 15 carriers, 5,537 routes, 340 airports. The page is
 `dashboard/FlightsOnePager.jsx`; every number on it comes from a query in
@@ -45,7 +47,7 @@ Tests:
 Rebuilding the site after editing the dashboard:
 
     npm install react react-dom
-    npx esbuild dashboard/entry.jsx --bundle --minify --loader:.jsx=jsx --loader:.js=jsx --define:process.env.NODE_ENV='"production"' --outfile=docs/bundle.js
+    npx esbuild dashboard/entry.jsx --bundle --minify --jsx=automatic --loader:.jsx=jsx --loader:.js=jsx --define:process.env.NODE_ENV='"production"' --outfile=docs/bundle.js
 
 ## Layout
 
