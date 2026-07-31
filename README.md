@@ -57,6 +57,4 @@ Rebuilding the site after editing the dashboard:
     src/           the Java cross-check
 
 ## Author
-
-Feny Dai, July 2026.
 [Feny Dai](https://www.linkedin.com/in/fenygdai/), July 2026.
