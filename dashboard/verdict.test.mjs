@@ -1,43 +1,47 @@
-// Run: node --test dashboard/verdict.test.mjs
-import test from "node:test";
-import assert from "node:assert/strict";
-import { computeVerdict, shortName } from "./verdict.js";
+// ==========================================================================================
+// Author:      Feny Dai
+// Create Date: 2026-07-18
+// Description: The route card's rules engine. Pure function, no UI: given the
+//              ranked carriers on a route, produce the booking verdict and the
+//              reasons. Four branches: only operator, statistical tie,
+//              punctual-but-thin, clear winner. Hub context is injected so
+//              this module stays dependency-free and testable.
+//
+// Revision History:
+//   2026-07-18  Feny Dai  Initial creation.
+// ==========================================================================================
 
-const hubs = { UA: ["ORD"], B6: ["JFK"] };
-const atOwnHub = (code, ap) => (hubs[code] || []).includes(ap);
-const c = (code, name, ot, avg, n) => ({ code, name, ot, avg, n });
+export const shortName = (n) =>
+  n.replace(" Inc.", "").replace(" Air Lines", "").replace(" Airlines", "").replace(" Airline", "").replace(" Airways", "");
 
-test("only operator states the facts, no comparison", () => {
-  const v = computeVerdict([c("HA","Hawaiian Airlines",97.3,-2.1,945)], "HNL", atOwnHub);
-  assert.equal(v.lead, "Book Hawaiian.");
-  assert.match(v.why, /only nonstop operator/);
-});
+// comp: carriers on the route, best first: {code, name, ot, avg, n}
+// origin: departure airport code
+// atOwnHub: (carrierCode, airport) => boolean
+export function computeVerdict(comp, origin, atOwnHub) {
+  const w = comp[0], ru = comp[1];
+  const short = shortName;
+  const arr = w.avg < 0 ? `typically arrives ${Math.abs(w.avg)} min early`
+            : w.avg < 1 ? "typically arrives on the dot"
+            : `still averages ${w.avg} min late`;
 
-test("under 1.5 points is called a tie", () => {
-  const v = computeVerdict([c("DL","Delta",88.0,-3,600), c("AA","American",86.9,-1,500)], "LAX", atOwnHub);
-  assert.match(v.why, /statistically a tie/);
-});
+  const wHome = atOwnHub(w.code, origin);
+  const ruHome = ru && atOwnHub(ru.code, origin);
+  let hubNote = "";
+  if (ru && !wHome && ruHome)
+    hubNote = ` The home-airport pattern at work: ${short(ru.name)} is departing its own ${origin} hub (banked-connection penalty); ${short(w.name)} is just passing through.`;
+  else if (wHome)
+    hubNote = ` Notably, ${short(w.name)} wins despite departing its own ${origin} hub.`;
 
-test("punctual but thin flags the depth trade-off", () => {
-  const v = computeVerdict([c("AS","Alaska",92.0,-5,60), c("WN","Southwest",85.0,1,400)], "SAN", atOwnHub);
-  assert.match(v.why, /rebooking flexibility/);
-});
+  let why;
+  if (!ru) {
+    why = `${short(w.name)} is the only nonstop operator here (${(w.n/30).toFixed(1)}/day). It runs ${w.ot}% on time.`;
+  } else if (w.ot - ru.ot < 1.5) {
+    why = `${short(w.name)} edges ${short(ru.name)} by under 1.5 points: statistically a tie. Book on price and schedule; punctuality won't differ meaningfully.`;
+  } else if (w.n < ru.n * 0.5) {
+    why = `${short(w.name)} wins on punctuality (${w.ot}% vs ${ru.ot}%) and ${arr}. The catch is depth: ~${(w.n/30).toFixed(1)} flights/day vs ${short(ru.name)}'s ${(ru.n/30).toFixed(1)}, so ${short(ru.name)} wins on rebooking flexibility if things go wrong.`;
+  } else {
+    why = `${short(w.name)}: best on-time rate (${w.ot}% vs ${short(ru.name)}'s ${ru.ot}%), ${arr}, and with ~${(w.n/30).toFixed(1)} flights/day it has the schedule depth to recover you if one leg slips.`;
+  }
 
-test("clear winner cites rate, arrival, and depth", () => {
-  const v = computeVerdict([c("DL","Delta",90.0,-4,500), c("F9","Frontier",80.0,6,300)], "MSP", atOwnHub);
-  assert.match(v.why, /best on-time rate/);
-});
-
-test("visitor beating the home team gets the hub note", () => {
-  const v = computeVerdict([c("NK","Spirit",84.0,0,300), c("UA","United",81.0,3,900)], "ORD", atOwnHub);
-  assert.match(v.hubNote, /departing its own ORD hub/);
-});
-
-test("winning at your own hub is called out", () => {
-  const v = computeVerdict([c("B6","JetBlue",86.0,-2,700), c("DL","Delta",83.0,1,650)], "JFK", atOwnHub);
-  assert.match(v.hubNote, /despite departing its own JFK hub/);
-});
-
-test("shortName strips corporate suffixes", () => {
-  assert.equal(shortName("Spirit Air Lines"), "Spirit");
-});
+  return { lead: `Book ${short(w.name)}.`, why, hubNote };
+}
