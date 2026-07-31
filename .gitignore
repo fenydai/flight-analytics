@@ -1,0 +1,9 @@
+# build artifacts
+*.class
+out/
+flights.db
+
+# editor / OS noise
+.DS_Store
+.vscode/
+node_modules/
