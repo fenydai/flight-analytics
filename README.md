@@ -59,4 +59,4 @@ Rebuilding the site after editing the dashboard:
 ## Author
 
 Feny Dai, July 2026.
-https://github.com/fenydai | https://www.linkedin.com/in/fenygdai/
+[Feny Dai](https://www.linkedin.com/in/fenygdai/), July 2026.
